@@ -5,8 +5,6 @@ name: CI
 # providers are faked at the fetch boundary.
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch: {}
