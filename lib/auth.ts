@@ -15,6 +15,9 @@ export const LOGIN_PAGE = "/";
 export const CONSENT_PAGE = "/consent";
 export const ERROR_PAGE = "/problem";
 
+/** How long an authorization code can be redeemed. The plugin's default is ten minutes. */
+export const CODE_TTL_SECONDS = 60;
+
 /**
  * How a client secret is kept: SHA-256, never the secret itself. Stated here
  * (rather than left to the plugin's default) because `syncClients` (lib/sync-clients.ts) writes
@@ -130,6 +133,18 @@ export async function createSigninAuth(options: CreateSigninAuthOptions) {
         pairwiseSecret: config.pairwiseSecret,
         grantTypes: ["authorization_code", "refresh_token"],
         allowDynamicClientRegistration: false,
+        // Exact string match against the client's registered list, nothing
+        // else. The plugin's own check also forgives the PORT of a loopback
+        // address (RFC 8252, for native apps); no client here is native, and
+        // that forgiveness would let one app's localhost address stand in for
+        // another's. A refusal lands on the error page (ERROR_PAGE), never on
+        // the rejected address. The registered list is what lib/sync-clients.ts
+        // writes from lib/clients.ts `redirectUris()`, so this is the same test
+        // as `isRegisteredRedirect()`.
+        validateRedirectUri: (requested: string, registered: readonly string[]) => registered.includes(requested),
+        // A code is redeemed by the app's server seconds after it is issued,
+        // once, for the redirect URI it was bound to (the plugin enforces both).
+        codeExpiresIn: CODE_TTL_SECONDS,
         // Clients are the registry's rows (lib/clients.ts, lib/sync-clients.ts).
         storeClientSecret: { hash: async (secret: string) => hashClientSecret(secret) },
         customUserInfoClaims: ({ user, jwt: token }) => {
