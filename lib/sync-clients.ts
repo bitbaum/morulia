@@ -1,5 +1,5 @@
 import { hashClientSecret, SCOPES, type SigninAuth } from "./auth";
-import { redirectUri, registryProblems, type ClientApp } from "./clients";
+import { redirectUris, registryProblems, type ClientApp } from "./clients";
 import { MIN_SECRET_LENGTH } from "./config";
 
 type Env = Record<string, string | undefined>;
@@ -29,7 +29,7 @@ export function clientRow(app: ClientApp) {
     clientId: app.id,
     name: app.name,
     uri: app.origin,
-    redirectUris: [redirectUri(app)],
+    redirectUris: redirectUris(app),
     scopes: [...SCOPES],
     // First-party: the person already chose this button inside the app.
     skipConsent: true,

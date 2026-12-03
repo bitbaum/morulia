@@ -5,9 +5,12 @@ import { SIGNIN_PROVIDER_ID } from "@bitbaum/accountkit/auth";
  * confidential OIDC client: no consent screen (the person chose the button in
  * the app), client_secret_post, PKCE required, a pairwise subject.
  *
- * An app is ONE origin. The pairwise subject is derived from the redirect
- * host (OIDC Core 8.1), so one client per host keeps "the same person in the
- * same app" stable and "the same person in two apps" unlinkable.
+ * An app has ONE primary origin and may list extra ones (`alsoOrigins`, e.g.
+ * during a move to a new domain). The pairwise subject is derived from the
+ * host of the FIRST redirect URI (OIDC Core 8.1), which is always the primary
+ * origin's, so the sector never depends on the extras: "the same person in
+ * the same app" stays stable and "the same person in two apps" unlinkable.
+ * A host may belong to only one app, primary or extra.
  *
  * The redirect URI is the one accountkit's generic OIDC provider sends:
  * `<origin>/api/auth/callback/bitbaum-signin`. The `id` is the app's
@@ -29,6 +32,12 @@ export interface ClientApp {
   name: string;
   /** The app's public origin, exactly as its BETTER_AUTH_URL / site.url. */
   origin: string;
+  /**
+   * Extra origins of the same app (a move between domains). Each gets its own
+   * redirect URI, after the primary's; the sector still comes from `origin`.
+   * Same rules as `origin`; a host here may not be any other app's host.
+   */
+  alsoOrigins?: string[];
   /**
    * The app's own icon, on its own origin, shown beside "Continue to <name>".
    * Taken from the icon the app's live home page links (checked 2026-11-10).
@@ -55,7 +64,8 @@ export const CLIENT_APPS: readonly ClientApp[] = [
   // accent: the fill of its icon.svg
   { id: "diplodoctor", name: "Diplodoctor", origin: "https://diplodoctor.orangecat.ch", logo: "https://diplodoctor.orangecat.ch/icon.svg", accent: "#ff5c00" },
   { id: "evig", name: "evig", origin: "https://evig.orangecat.ch", logo: "https://evig.orangecat.ch/apple-icon.png" },
-  { id: "heidi", name: "Heidi", origin: "https://heidi.orangecat.ch", logo: "https://heidi.orangecat.ch/icon.svg" },
+  // Moving to fragheidi.ch; the old address stays registered during the move.
+  { id: "heidi", name: "Heidi", origin: "https://fragheidi.ch", alsoOrigins: ["https://heidi.orangecat.ch"], logo: "https://fragheidi.ch/icon.svg" },
   { id: "hirnli", name: "hirnli", origin: "https://hirnli.orangecat.ch", logo: "https://hirnli.orangecat.ch/favicon.ico" },
   { id: "keller", name: "Keller", origin: "https://keller.orangecat.ch" },
   // accent: the stroke of its icon.svg
@@ -81,32 +91,56 @@ export function redirectUri(app: Pick<ClientApp, "origin">): string {
   return `${app.origin}${CALLBACK_PATH}`;
 }
 
+/** Every origin of an app: the primary first, then the extras sorted, without repeats. */
+export function allOrigins(app: Pick<ClientApp, "origin" | "alsoOrigins">): string[] {
+  const extras = [...new Set(app.alsoOrigins ?? [])].filter((o) => o !== app.origin).sort();
+  return [app.origin, ...extras];
+}
+
+/** Every redirect URI of an app; the primary origin's is first (it sets the sector). */
+export function redirectUris(app: Pick<ClientApp, "origin" | "alsoOrigins">): string[] {
+  return allOrigins(app).map((origin) => redirectUri({ origin }));
+}
+
+/** Whether `uri` is exactly one of the app's registered redirect URIs. */
+export function isRegisteredRedirect(app: Pick<ClientApp, "origin" | "alsoOrigins">, uri: string): boolean {
+  return redirectUris(app).includes(uri);
+}
+
 /** What is wrong with a registry, as sentences; empty when it is sound. */
 export function registryProblems(apps: readonly ClientApp[]): string[] {
   const problems: string[] = [];
   const ids = new Set<string>();
-  const hosts = new Set<string>();
+  const hosts = new Map<string, string>();
   for (const app of apps) {
     if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(app.id))
       problems.push(`${app.id}: id must be a lowercase slug`);
     if (ids.has(app.id)) problems.push(`${app.id}: listed twice`);
     ids.add(app.id);
     let url: URL | null = null;
-    try {
-      url = new URL(app.origin);
-    } catch {
-      problems.push(`${app.id}: origin is not a URL`);
-    }
-    if (url) {
-      const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-      if (url.protocol !== "https:" && !local)
-        problems.push(`${app.id}: origin must be https`);
-      if (url.origin !== app.origin)
-        problems.push(`${app.id}: origin must have no path or trailing slash`);
-      if (hosts.has(url.host))
-        problems.push(`${app.id}: ${url.host} is already another app's host`);
-      hosts.add(url.host);
-    }
+    const claim = (label: string, origin: string): URL | null => {
+      let parsed: URL;
+      try {
+        parsed = new URL(origin);
+      } catch {
+        problems.push(`${app.id}: ${label} is not a URL`);
+        return null;
+      }
+      const local = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+      if (parsed.protocol !== "https:" && !local)
+        problems.push(`${app.id}: ${label} must be https`);
+      if (parsed.origin !== origin)
+        problems.push(`${app.id}: ${label} must have no path or trailing slash`);
+      const owner = hosts.get(parsed.host);
+      if (owner !== undefined && owner !== app.id)
+        problems.push(`${app.id}: ${parsed.host} is already another app's host`);
+      else if (owner === app.id)
+        problems.push(`${app.id}: ${parsed.host} is listed twice`);
+      hosts.set(parsed.host, app.id);
+      return parsed;
+    };
+    url = claim("origin", app.origin);
+    for (const extra of app.alsoOrigins ?? []) claim("alsoOrigins entry", extra);
     if (!app.name.trim()) problems.push(`${app.id}: name is empty`);
     if (app.logo !== undefined) {
       let logo: URL | null = null;

@@ -11,10 +11,11 @@ import {
   UPSTREAMS,
   withoutClaimsRequest,
 } from "../lib/upstreams";
-import { CLIENT_APPS, redirectUri, registryProblems } from "../lib/clients";
+import { allOrigins, CLIENT_APPS, isRegisteredRedirect, redirectUri, redirectUris, registryProblems } from "../lib/clients";
+import { sectorOf } from "../lib/subject";
 import { signedOAuthQuery } from "../lib/login";
 import { createSigninAuth } from "../lib/auth";
-import { secretEnvName, syncClients } from "../lib/sync-clients";
+import { clientRow, secretEnvName, syncClients } from "../lib/sync-clients";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import * as schema from "../lib/db/schema";
 import { BROKER_ENV, createDatabase } from "./harness";
@@ -162,6 +163,61 @@ describe("client registry", () => {
     expect(
       registryProblems([{ id: "a-app", name: "A", origin: "https://a.example", logo: "https://a.example/icon.svg", accent: "#abcdef" }]),
     ).toEqual([]);
+  });
+});
+
+describe("a client with more than one origin", () => {
+  const moving = { id: "moving", name: "Moving", origin: "https://new.example", alsoOrigins: ["https://old.example", "https://another.example"] };
+
+  it("lists the primary's redirect URI first, then the extras in a fixed order", () => {
+    expect(allOrigins(moving)).toEqual(["https://new.example", "https://another.example", "https://old.example"]);
+    expect(redirectUris(moving)).toEqual([
+      "https://new.example/api/auth/callback/bitbaum-signin",
+      "https://another.example/api/auth/callback/bitbaum-signin",
+      "https://old.example/api/auth/callback/bitbaum-signin",
+    ]);
+    expect(clientRow(moving).redirectUris).toEqual(redirectUris(moving));
+    expect(redirectUris({ origin: "https://a.example" })).toEqual(["https://a.example/api/auth/callback/bitbaum-signin"]);
+  });
+
+  it("accepts the redirect URI of the primary and of an extra host, and no other", () => {
+    expect(isRegisteredRedirect(moving, "https://new.example/api/auth/callback/bitbaum-signin")).toBe(true);
+    expect(isRegisteredRedirect(moving, "https://old.example/api/auth/callback/bitbaum-signin")).toBe(true);
+    expect(isRegisteredRedirect(moving, "https://evil.example/api/auth/callback/bitbaum-signin")).toBe(false);
+    expect(isRegisteredRedirect(moving, "https://old.example/other-path")).toBe(false);
+    expect(isRegisteredRedirect(moving, "http://old.example/api/auth/callback/bitbaum-signin")).toBe(false);
+  });
+
+  it("takes the sector from the primary, never from an extra", () => {
+    expect(sectorOf(redirectUris(moving)[0])).toBe("new.example");
+    const reordered = { ...moving, alsoOrigins: [...moving.alsoOrigins].reverse() };
+    expect(sectorOf(redirectUris(reordered)[0])).toBe("new.example");
+  });
+
+  it("keeps every other client's sector and redirect URIs as they were", () => {
+    for (const app of CLIENT_APPS.filter((a) => !a.alsoOrigins)) {
+      expect(redirectUris(app)).toEqual([redirectUri(app)]);
+      expect(sectorOf(redirectUris(app)[0])).toBe(new URL(app.origin).host);
+    }
+    const heidi = CLIENT_APPS.find((a) => a.id === "heidi")!;
+    expect(sectorOf(redirectUris(heidi)[0])).toBe("fragheidi.ch");
+    expect(redirectUris(heidi)).toContain("https://heidi.orangecat.ch/api/auth/callback/bitbaum-signin");
+  });
+
+  it("is sound, and refuses a host another app already has, primary or extra", () => {
+    expect(registryProblems([moving])).toEqual([]);
+    const other = { id: "other", name: "Other", origin: "https://other.example" };
+    expect(registryProblems([moving, { ...other, origin: "https://old.example" }]).join()).toMatch(/old\.example is already another app's host/);
+    expect(registryProblems([moving, { ...other, alsoOrigins: ["https://old.example"] }]).join()).toMatch(/old\.example is already another app's host/);
+    expect(registryProblems([{ ...other, alsoOrigins: ["https://other.example"] }]).join()).toMatch(/listed twice/);
+  });
+
+  it("checks extras like the origin, and the logo stays on the primary", () => {
+    expect(registryProblems([{ id: "a-app", name: "A", origin: "https://a.example", alsoOrigins: ["http://b.example/path/"] }])).toHaveLength(2);
+    expect(registryProblems([{ id: "a-app", name: "A", origin: "https://a.example", alsoOrigins: ["nope"] }]).join()).toMatch(/not a URL/);
+    expect(
+      registryProblems([{ id: "a-app", name: "A", origin: "https://a.example", alsoOrigins: ["https://b.example"], logo: "https://b.example/icon.svg" }]),
+    ).toEqual(["a-app: logo must be on the app's own origin"]);
   });
 });
 

@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
-import { redirectUri, type ClientApp } from "../lib/clients";
+import { redirectUri, redirectUris, type ClientApp } from "../lib/clients";
 import { pairwiseSub, sectorOf } from "../lib/subject";
 import { BROKER, BROKER_ENV, Browser, choose, createBroker, Network, pkce, type Broker, type Identity } from "./harness";
 
 const HEIDI: ClientApp = { id: "heidi", name: "Heidi", origin: "http://localhost:4201" };
+const MOVING: ClientApp = { id: "moving", name: "Moving", origin: "http://localhost:4203", alsoOrigins: ["http://localhost:4204"] };
 const SOLON: ClientApp = { id: "solon", name: "Solon", origin: "http://localhost:4202" };
 
 const ADA: Identity = { id: "1001", login: "ada", name: "Ada Lovelace", email: "ada@example.com" };
@@ -15,7 +16,7 @@ let discovery: Record<string, any>;
 
 beforeAll(async () => {
   network.install();
-  broker = await createBroker(network, [HEIDI, SOLON]);
+  broker = await createBroker(network, [HEIDI, SOLON, MOVING]);
   discovery = await (await fetch(`${BROKER}/.well-known/openid-configuration`)).json();
 });
 afterAll(() => network.uninstall());
@@ -228,6 +229,30 @@ describe("pairwise subject", () => {
     expect(other.userinfo.sub).toBe(other.idToken.sub);
     expect(other.idToken.sub).not.toBe(first.idToken.sub);
     expect(other.userinfo.email).not.toBe(first.userinfo.email);
+  });
+});
+
+describe("a client with two origins", () => {
+  const EXTRA: ClientApp = { ...MOVING, origin: "http://localhost:4204", alsoOrigins: undefined };
+  const owner = async () =>
+    (await broker.db.client.query<{ user_id: string }>(
+      `select user_id from account where provider_id = 'github' and account_id = $1`,
+      [ADA.id],
+    )).rows[0].user_id;
+
+  it("lists the primary's redirect URI first", () => {
+    expect(redirectUris(MOVING)).toEqual([redirectUri(MOVING), redirectUri(EXTRA)]);
+  });
+
+  it("signs a person in at the primary origin and at the extra one, with one subject from the primary's sector", async () => {
+    const browser = new Browser(network);
+    const primary = await complete(MOVING, ADA, browser);
+    // The callback arrives on the extra origin: its redirect URI is registered too.
+    const extra = await complete(EXTRA, ADA, new Browser(network));
+    const secret = BROKER_ENV.SIGNIN_PAIRWISE_SECRET;
+    const expected = pairwiseSub({ secret, sector: "localhost:4203", userId: await owner() });
+    expect(primary.idToken.sub).toBe(expected);
+    expect(extra.idToken.sub).toBe(expected);
   });
 });
 
