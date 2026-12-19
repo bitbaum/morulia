@@ -8,6 +8,7 @@ import { createSigninAuth, type SigninAuth } from "../lib/auth";
 import { createSigninHandler } from "../lib/http";
 import { signedOAuthQuery } from "../lib/login";
 import { secretEnvName, syncClients } from "../lib/sync-clients";
+import { publishedProviders } from "../lib/upstreams";
 import type { ClientApp } from "../lib/clients";
 
 export const BROKER = "http://localhost:4100";
@@ -61,7 +62,11 @@ export class FakeUpstreams {
     this.codes.delete(code!);
     const token = randomBytes(8).toString("hex");
     this.tokens.set(token, who);
-    return Response.json({ access_token: token, token_type: "bearer", scope: "" });
+    return Response.json({
+      access_token: token,
+      token_type: "bearer",
+      scope: "",
+    });
   }
 
   private bearer(request: Request): Identity | undefined {
@@ -70,14 +75,22 @@ export class FakeUpstreams {
   }
 
   handles(url: URL): boolean {
-    return ["github.com", "api.github.com", "graph.facebook.com", "discord.com"].includes(url.hostname);
+    return [
+      "github.com",
+      "api.github.com",
+      "graph.facebook.com",
+      "discord.com",
+    ].includes(url.hostname);
   }
 
   async handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const body = request.method === "POST" ? await request.text() : undefined;
     this.seen.push({ url: url.toString(), body });
-    if (url.hostname === "github.com" && url.pathname === "/login/oauth/access_token")
+    if (
+      url.hostname === "github.com" &&
+      url.pathname === "/login/oauth/access_token"
+    )
       return this.exchange(new URLSearchParams(body).get("code"));
     if (url.hostname === "api.github.com" && url.pathname === "/user") {
       const who = this.bearer(request);
@@ -92,15 +105,29 @@ export class FakeUpstreams {
     }
     if (url.hostname === "api.github.com" && url.pathname === "/user/emails") {
       const who = this.bearer(request);
-      return Response.json(who ? [{ email: who.email, primary: true, verified: true }] : []);
+      return Response.json(
+        who ? [{ email: who.email, primary: true, verified: true }] : [],
+      );
     }
-    if (url.hostname === "graph.facebook.com" && url.pathname.endsWith("/oauth/access_token"))
-      return this.exchange(url.searchParams.get("code") ?? new URLSearchParams(body).get("code"));
-    if (url.hostname === "graph.facebook.com" && url.pathname === "/debug_token") {
+    if (
+      url.hostname === "graph.facebook.com" &&
+      url.pathname.endsWith("/oauth/access_token")
+    )
+      return this.exchange(
+        url.searchParams.get("code") ?? new URLSearchParams(body).get("code"),
+      );
+    if (
+      url.hostname === "graph.facebook.com" &&
+      url.pathname === "/debug_token"
+    ) {
       const who = this.tokens.get(url.searchParams.get("input_token") ?? "");
       return Response.json({
         data: who
-          ? { is_valid: true, app_id: BROKER_ENV.META_APP_ID, user_id: `fb-${who.id}` }
+          ? {
+              is_valid: true,
+              app_id: BROKER_ENV.META_APP_ID,
+              user_id: `fb-${who.id}`,
+            }
           : { is_valid: false },
       });
     }
@@ -117,7 +144,10 @@ export class FakeUpstreams {
     }
     if (url.hostname === "discord.com" && url.pathname === "/api/oauth2/token")
       return this.exchange(new URLSearchParams(body).get("code"));
-    if (url.hostname === "discord.com" && decodeURIComponent(url.pathname) === "/api/users/@me") {
+    if (
+      url.hostname === "discord.com" &&
+      decodeURIComponent(url.pathname) === "/api/users/@me"
+    ) {
       const who = this.bearer(request);
       if (!who) return new Response("{}", { status: 401 });
       return Response.json({
@@ -145,8 +175,14 @@ export class Network {
     this.origins.set(new URL(origin).origin, handler);
   }
 
-  fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const request = input instanceof Request ? new Request(input, init) : new Request(input, init);
+  fetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    const request =
+      input instanceof Request
+        ? new Request(input, init)
+        : new Request(input, init);
     const url = new URL(request.url);
     const handler = this.origins.get(url.origin);
     if (handler) return handler(request);
@@ -179,12 +215,18 @@ export class Browser {
   async request(url: string, init: RequestInit = {}): Promise<Response> {
     const target = new URL(url);
     const headers = new Headers(init.headers);
-    const cookies = [...this.jar(target.origin)].map(([k, v]) => `${k}=${v}`).join("; ");
+    const cookies = [...this.jar(target.origin)]
+      .map(([k, v]) => `${k}=${v}`)
+      .join("; ");
     if (cookies) headers.set("cookie", cookies);
     headers.set("sec-fetch-mode", "navigate");
     headers.set("x-forwarded-for", this.ip);
     headers.set("accept", "text/html");
-    const response = await this.network.fetch(url, { ...init, headers, redirect: "manual" });
+    const response = await this.network.fetch(url, {
+      ...init,
+      headers,
+      redirect: "manual",
+    });
     for (const line of response.headers.getSetCookie()) {
       const [pair, ...attrs] = line.split(";");
       const eq = pair.indexOf("=");
@@ -207,7 +249,8 @@ export class Browser {
       if (!(response.status >= 300 && response.status < 400 && location)) break;
       current = new URL(location, current).toString();
       visited.push(current);
-      if (stopAt(new URL(current))) return { response, url: current, visited, stopped: true };
+      if (stopAt(new URL(current)))
+        return { response, url: current, visited, stopped: true };
       response = await this.request(current);
     }
     return { response, url: current, visited, stopped: false };
@@ -216,7 +259,10 @@ export class Browser {
 
 export async function createDatabase() {
   const client = new PGlite();
-  const sql = readFileSync(new URL("../drizzle/0000_init.sql", import.meta.url), "utf8");
+  const sql = readFileSync(
+    new URL("../drizzle/0000_init.sql", import.meta.url),
+    "utf8",
+  );
   for (const statement of sql.split("--> statement-breakpoint")) {
     if (statement.trim()) await client.exec(statement);
   }
@@ -237,17 +283,33 @@ export async function createBroker(
 ): Promise<Broker> {
   // What loki's app-secrets.sh does on the box: one secret per app, written
   // into both the app's env and this service's.
-  const secrets = new Map(apps.map((a) => [a.id, randomBytes(32).toString("base64url")]));
-  env = { ...env, ...Object.fromEntries(apps.map((a) => [secretEnvName(a.id), secrets.get(a.id)])) };
+  const secrets = new Map(
+    apps.map((a) => [a.id, randomBytes(32).toString("base64url")]),
+  );
+  env = {
+    ...env,
+    ...Object.fromEntries(
+      apps.map((a) => [secretEnvName(a.id), secrets.get(a.id)]),
+    ),
+  };
   const database = await createDatabase();
   const auth = await createSigninAuth({
     database: drizzleAdapter(database.db, { provider: "pg", schema }),
     env,
   });
   const handle = createSigninHandler(auth, env);
-  network.serve(BROKER, handle);
+  // On the box /api/providers is a Next route (app/api/providers/route.ts),
+  // not part of the sign-in handler. accountkit >=0.35 reads it to decide
+  // whether an app shows the sign-in button, so the harness serves it too.
+  const served = env;
+  network.serve(BROKER, async (request) =>
+    new URL(request.url).pathname === "/api/providers"
+      ? Response.json(publishedProviders(served))
+      : handle(request),
+  );
   const synced = await syncClients(auth, apps, env);
-  if (synced.active.length !== apps.length) throw new Error("harness: a client did not activate");
+  if (synced.active.length !== apps.length)
+    throw new Error("harness: a client did not activate");
   return { auth, handle, secrets, db: database };
 }
 
@@ -271,7 +333,10 @@ export async function choose(
   const form = new URLSearchParams({ provider, oauth_query: query });
   return browser.request(`${BROKER}/start`, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", origin: BROKER },
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      origin: BROKER,
+    },
     body: form.toString(),
   });
 }
