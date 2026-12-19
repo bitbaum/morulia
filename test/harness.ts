@@ -302,7 +302,7 @@ export async function createBroker(
   // not part of the sign-in handler. accountkit >=0.35 reads it to decide
   // whether an app shows the sign-in button, so the harness serves it too.
   const served = env;
-  network.serve(BROKER, (request) =>
+  network.serve(BROKER, async (request) =>
     new URL(request.url).pathname === "/api/providers"
       ? Response.json(publishedProviders(served))
       : handle(request),
