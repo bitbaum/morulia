@@ -70,6 +70,8 @@ export const CLIENT_APPS: readonly ClientApp[] = [
   { id: "keller", name: "Keller", origin: "https://keller.orangecat.ch" },
   // accent: the stroke of its icon.svg
   { id: "kivvi", name: "Kivvi", origin: "https://kivvi.orangecat.ch", logo: "https://kivvi.orangecat.ch/icon.svg", accent: "#4a8c2a" },
+  // accent: the lamp in its mark (app/globals.css --night-lamp)
+  { id: "libhaven", name: "Libhaven", origin: "https://libhaven.orangecat.ch", logo: "https://libhaven.orangecat.ch/icon/192", accent: "#f0b35c" },
   { id: "loki", name: "Loki", origin: "https://loki.orangecat.ch", logo: "https://loki.orangecat.ch/icon.svg" },
   // accent: lib/config/design-tokens.ts `accent`
   { id: "petvity", name: "Petvity", origin: "https://petvity.orangecat.ch", logo: "https://petvity.orangecat.ch/icon.svg", accent: "#b8502a" },
