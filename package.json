@@ -19,8 +19,8 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.14",
-    "@bitbaum/accountkit": "^0.35.1",
-    "@bitbaum/design-tokens": "^1.9.1",
+    "@bitbaum/accountkit": "^0.38.0",
+    "@bitbaum/design-tokens": "^1.9.2",
     "better-auth": "1.7.14",
     "drizzle-orm": "0.45.4",
     "jose": "^6.2.13",
