@@ -83,6 +83,8 @@ export const CLIENT_APPS: readonly ClientApp[] = [
   // accent: the fill of its icon.svg
   { id: "substrata", name: "Substrata", origin: "https://substrata.orangecat.ch", logo: "https://substrata.orangecat.ch/icon.svg", accent: "#4f8a80" },
   { id: "surf-your-life", name: "Surf Your Life", origin: "https://surf-your-life.orangecat.ch", logo: "https://surf-your-life.orangecat.ch/icon.svg" },
+  // accent: its one accent colour, site/style.css `--accent` at night
+  { id: "tlonix", name: "Tlonix", origin: "https://tlonix.com", logo: "https://tlonix.com/img/brand/favicon.svg", accent: "#e8c07a" },
   // accent: the fill of its icon.svg
   { id: "vitareba", name: "Vita", origin: "https://vita.orangecat.ch", logo: "https://vita.orangecat.ch/icon.svg", accent: "#2a7a8a" },
 ];
