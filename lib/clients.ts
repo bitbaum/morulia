@@ -70,9 +70,11 @@ export const CLIENT_APPS: readonly ClientApp[] = [
   { id: "keller", name: "Keller", origin: "https://keller.orangecat.ch" },
   // accent: the stroke of its icon.svg
   { id: "kivvi", name: "Kivvi", origin: "https://kivvi.orangecat.ch", logo: "https://kivvi.orangecat.ch/icon.svg", accent: "#4a8c2a" },
+  { id: "klangy", name: "Klangy", origin: "https://klangy.orangecat.ch" },
   // accent: the lamp in its mark (app/globals.css --night-lamp)
   { id: "libhaven", name: "Libhaven", origin: "https://libhaven.orangecat.ch", logo: "https://libhaven.orangecat.ch/icon/192", accent: "#f0b35c" },
   { id: "loki", name: "Loki", origin: "https://loki.orangecat.ch", logo: "https://loki.orangecat.ch/icon.svg" },
+  { id: "nerd", name: "Nerd", origin: "https://nerd.orangecat.ch", logo: "https://nerd.orangecat.ch/icon/192" },
   // accent: lib/config/design-tokens.ts `accent`
   { id: "petvity", name: "Petvity", origin: "https://petvity.orangecat.ch", logo: "https://petvity.orangecat.ch/icon.svg", accent: "#b8502a" },
   { id: "printcraft", name: "PrintCraft", origin: "https://printcraft.orangecat.ch", logo: "https://printcraft.orangecat.ch/icon.svg" },
@@ -80,6 +82,7 @@ export const CLIENT_APPS: readonly ClientApp[] = [
   // accent: src/app/globals.css `--accent`
   { id: "skif", name: "Skif", origin: "https://skif.orangecat.ch", logo: "https://skif.orangecat.ch/icon.svg", accent: "#2f5d50" },
   { id: "solon", name: "Solon", origin: "https://solon.orangecat.ch", logo: "https://solon.orangecat.ch/favicon.ico" },
+  { id: "studio", name: "OrangeCat Studio", origin: "https://studio.orangecat.ch", logo: "https://studio.orangecat.ch/icon/192" },
   // accent: the fill of its icon.svg
   { id: "substrata", name: "Substrata", origin: "https://substrata.orangecat.ch", logo: "https://substrata.orangecat.ch/icon.svg", accent: "#4f8a80" },
   { id: "surf-your-life", name: "Surf Your Life", origin: "https://surf-your-life.orangecat.ch", logo: "https://surf-your-life.orangecat.ch/icon.svg" },
