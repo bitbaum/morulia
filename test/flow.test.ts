@@ -138,6 +138,14 @@ describe("authorization code + PKCE, end to end", () => {
     expect(result.userinfo.sub).toBe(result.idToken.sub);
   });
 
+  it("tells the app which provider the person chose, by its label and nothing else", async () => {
+    const result = await complete(HEIDI, ADA);
+    expect(result.idToken.idp).toBe("GitHub");
+    expect(result.userinfo.idp).toBe("GitHub");
+    expect(JSON.stringify(result.idToken)).not.toContain(ADA.id);
+    expect(JSON.stringify(result.idToken)).not.toContain(ADA.login);
+  });
+
   it("refuses an authorize request without PKCE", async () => {
     const browser = new Browser(network);
     const url = new URL(discovery.authorization_endpoint);

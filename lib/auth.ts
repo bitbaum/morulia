@@ -3,7 +3,7 @@ import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { readConfig, type SigninConfig } from "./config";
-import { socialProviders } from "./upstreams";
+import { socialProviders, upstreamLabelOf } from "./upstreams";
 
 type Env = Record<string, string | undefined>;
 
@@ -149,10 +149,18 @@ export async function createSigninAuth(options: CreateSigninAuthOptions) {
         storeClientSecret: { hash: async (secret: string) => hashClientSecret(secret) },
         customUserInfoClaims: ({ user, jwt: token }) => {
           const clientId = String(token.client_id ?? token.azp ?? "");
+          const idp = upstreamLabelOf(user);
           return {
             email: appScopedEmail(config.pairwiseSecret, clientId, user.id),
             email_verified: false,
+            ...(idp ? { idp } : {}),
           };
+        },
+        // Which provider the person chose, by its label, so an app can say
+        // "Google" on its account page instead of listing every provider.
+        customIdTokenClaims: ({ user }) => {
+          const idp = upstreamLabelOf(user);
+          return idp ? { idp } : {};
         },
       }),
     ],

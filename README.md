@@ -17,6 +17,9 @@ box and switches the button on in every app by itself.
   pairwise subject), so two apps cannot join their records on it.
 - **No address, no name.** Providers are asked only who the person is; an
   app asking for `email` gets a per-app `.invalid` placeholder.
+- **The provider's name, nothing more.** An app is told which provider the
+  person chose, as the `idp` claim ("Google"), so its account page can say how
+  they signed in. Never the provider's identifier for them.
 - **No account is created anywhere else.** This service stores one row per
   provider identity and nothing about what the person does in any app.
 
