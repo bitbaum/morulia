@@ -273,3 +273,30 @@ describe("clients sync", () => {
     ]);
   });
 });
+
+describe("the provider an app's own button named", () => {
+  const ups = [
+    { id: "google", label: "Google" },
+    { id: "twitter", label: "X" },
+  ];
+  it("is found by id or by label, in any case", async () => {
+    const { hintedUpstream } = await import("../lib/login");
+    expect(hintedUpstream({ idp_hint: "google" }, ups)?.id).toBe("google");
+    expect(hintedUpstream({ idp_hint: "Google" }, ups)?.id).toBe("google");
+    expect(hintedUpstream({ idp_hint: "x" }, ups)?.id).toBe("twitter");
+  });
+  it("is nobody when the provider is off, when nothing was named, or when every way was asked for", async () => {
+    const { hintedUpstream } = await import("../lib/login");
+    expect(hintedUpstream({ idp_hint: "github" }, ups)).toBeNull();
+    expect(hintedUpstream({}, ups)).toBeNull();
+    expect(hintedUpstream({ idp_hint: "google", ways: "all" }, ups)).toBeNull();
+  });
+  it("the link to every way keeps the signed query whole", async () => {
+    const { allWaysHref, signedOAuthQuery } = await import("../lib/login");
+    const q = { client_id: "a", idp_hint: "google", sig: "s", ba_param: ["client_id", "idp_hint"] };
+    const href = allWaysHref(q);
+    const again = new URLSearchParams(href.slice(2));
+    expect(again.get("ways")).toBe("all");
+    expect(signedOAuthQuery(again)).toBe(signedOAuthQuery(q));
+  });
+});

@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { headers } from "next/headers";
 import { COPY, fill, listOf, pickLangFor } from "@/lib/copy";
 import { clientApp } from "@/lib/clients";
-import { requestingClientId, signedOAuthQuery, type PageSearchParams } from "@/lib/login";
+import { allWaysHref, hintedUpstream, requestingClientId, signedOAuthQuery, toSearchParams, type PageSearchParams } from "@/lib/login";
 import { enabledUpstreams } from "@/lib/upstreams";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,11 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<P
   const query = signedOAuthQuery(params);
   const app = clientApp(requestingClientId(params));
   const upstreams = enabledUpstreams(process.env);
+  // The app's own button may have named one provider already.
+  const hinted = hintedUpstream(params, upstreams);
+  const shown = hinted ? [hinted] : upstreams;
+  // Only ever letters and digits reach the script below.
+  const sig = String(toSearchParams(params).get("sig") ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
 
   if (!query || !app) {
     return (
@@ -55,8 +60,8 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<P
         <p>{fill(t.noProvider, { app: app.name })}</p>
       ) : (
         <div className="providers">
-          {upstreams.map((u) => (
-            <form key={u.id} method="post" action="/start">
+          {shown.map((u) => (
+            <form key={u.id} method="post" action="/start" id={hinted ? "hinted" : undefined}>
               <input type="hidden" name="provider" value={u.id} />
               <input type="hidden" name="oauth_query" value={query} />
               <button type="submit" className="acct-auth-button-quiet">
@@ -64,9 +69,26 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<P
               </button>
             </form>
           ))}
-          <p className="note">
-            {fill(t.sharedNameNote, { app: app.name, providers: listOf(lang, upstreams.map((u) => u.label)) })}
-          </p>
+          {hinted ? (
+            <>
+              {upstreams.length > 1 && (
+                <p className="small">
+                  <a href={allWaysHref(params)}>{t.otherWays}</a>
+                </p>
+              )}
+              {/* The person already chose this provider on the app's own button.
+                  Once per request: coming back with the back button stays here. */}
+              <script
+                dangerouslySetInnerHTML={{
+                  __html: `(function(){var k="hinted:${sig}";try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}document.getElementById("hinted").submit()})()`,
+                }}
+              />
+            </>
+          ) : (
+            <p className="note">
+              {fill(t.sharedNameNote, { app: app.name, providers: listOf(lang, upstreams.map((u) => u.label)) })}
+            </p>
+          )}
         </div>
       )}
       <p className="small">

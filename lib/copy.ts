@@ -32,6 +32,8 @@ export type Copy = {
   noProvider: string;
   /** `{app}` */
   backTo: string;
+  /** Under the one button an app's own button led to. */
+  otherWays: string;
   privacy: string;
   /** Reached without coming from an app. */
   landingTitle: string;
@@ -49,6 +51,7 @@ export const COPY: Record<Lang, Copy> = {
     sharedNameNote: "{providers} will show the shared sign-in service, not {app}. That is expected.",
     noProvider: "No provider is switched on yet. Go back to {app} and use another way in.",
     backTo: "Back to {app}",
+    otherWays: "Another way to sign in",
     privacy: "Privacy",
     landingTitle: "bitbaum sign-in",
     landingBody: "This page signs you in to a bitbaum app. Start from the app: choose its “Continue with …” button on its sign-in page.",
@@ -68,6 +71,7 @@ export const COPY: Record<Lang, Copy> = {
     sharedNameNote: "Bei {providers} erscheint der gemeinsame Anmeldedienst, nicht {app}. Das ist so vorgesehen.",
     noProvider: "Noch ist kein Anbieter eingeschaltet. Gehen Sie zurück zu {app} und wählen Sie einen anderen Weg.",
     backTo: "Zurück zu {app}",
+    otherWays: "Auf anderem Weg anmelden",
     privacy: "Datenschutz",
     landingTitle: "bitbaum-Anmeldung",
     landingBody: "Hier melden Sie sich bei einer bitbaum-App an. Beginnen Sie in der App: wählen Sie auf deren Anmeldeseite «Weiter mit …».",
@@ -87,6 +91,7 @@ export const COPY: Record<Lang, Copy> = {
     sharedNameNote: "Chez {providers}, vous verrez le service de connexion partagé, pas {app}. C’est normal.",
     noProvider: "Aucun fournisseur n’est encore activé. Retournez à {app} et choisissez une autre façon d’entrer.",
     backTo: "Retour à {app}",
+    otherWays: "Se connecter autrement",
     privacy: "Confidentialité",
     landingTitle: "Connexion bitbaum",
     landingBody: "Cette page vous connecte à une application bitbaum. Commencez depuis l’application : choisissez « Continuer avec … » sur sa page de connexion.",
@@ -106,6 +111,7 @@ export const COPY: Record<Lang, Copy> = {
     sharedNameNote: "Su {providers} vedrai il servizio di accesso condiviso, non {app}. È previsto.",
     noProvider: "Nessun provider è ancora attivo. Torna a {app} e scegli un altro modo di accedere.",
     backTo: "Torna a {app}",
+    otherWays: "Accedi in un altro modo",
     privacy: "Privacy",
     landingTitle: "Accesso bitbaum",
     landingBody: "Questa pagina ti fa accedere a un’app bitbaum. Parti dall’app: scegli «Continua con …» nella sua pagina di accesso.",
@@ -125,6 +131,7 @@ export const COPY: Record<Lang, Copy> = {
     sharedNameNote: "На странице {providers} будет указан общий сервис входа, а не {app}. Так и задумано.",
     noProvider: "Ни один способ входа ещё не включён. Вернитесь в {app} и выберите другой.",
     backTo: "Назад в {app}",
+    otherWays: "Войти другим способом",
     privacy: "Конфиденциальность",
     landingTitle: "Вход bitbaum",
     landingBody: "Эта страница выполняет вход в приложение bitbaum. Начните из приложения: выберите «Продолжить через …» на его странице входа.",
@@ -144,6 +151,7 @@ export const COPY: Record<Lang, Copy> = {
     sharedNameNote: "Tar {providers} vesais Vus il servetsch d’annunzia cuminaivel, betg {app}. Quai è previs.",
     noProvider: "Anc nagin purschider n’è activà. Turnai ad {app} e tscherni in auter mod d’entrar.",
     backTo: "Enavos tar {app}",
+    otherWays: "S'annunziar autramain",
     privacy: "Protecziun da datas",
     landingTitle: "Annunzia bitbaum",
     landingBody: "Questa pagina Vus annunzia tar ina app bitbaum. Cumenzai en l’app: tscherni «Vinavant cun …» sin sia pagina d’annunzia.",
