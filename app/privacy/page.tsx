@@ -66,8 +66,9 @@ export default function Privacy() {
         A <strong>pairwise subject</strong>: an identifier computed from the app&apos;s address and
         your account here, different for every app. Two apps comparing their records cannot tell they
         hold the same person. An app that asks for an email address gets a placeholder made for that
-        app alone, which cannot receive mail. No app receives your name, your picture, your provider
-        identifier or your provider&apos;s email.
+        app alone, which cannot receive mail. The app is also told the name of the provider you chose
+        (&quot;Google&quot;, &quot;GitHub&quot;), so that its account page can show you how you signed in. No app
+        receives your name, your picture, your provider identifier or your provider&apos;s email.
       </p>
 
       <h2>Cookies</h2>

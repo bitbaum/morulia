@@ -94,6 +94,21 @@ export function pseudonymousUser(providerId: UpstreamId, subject: unknown) {
   };
 }
 
+/**
+ * The provider a person here signed in with, by its published label
+ * ("Google"), or null. Each person is exactly one (provider, subject), and
+ * `pseudonymousUser` wrote the provider into the placeholder address, so it
+ * is read back from there. Apps get it as the `idp` claim, to tell a person
+ * on their account page which way in they used: the label only, never the
+ * provider's identifier for them.
+ */
+export function upstreamLabelOf(user: { email?: string | null }): string | null {
+  const domain = String(user.email ?? "").split("@")[1] ?? "";
+  if (!domain.endsWith(".invalid")) return null;
+  const id = domain.slice(0, -".invalid".length);
+  return UPSTREAMS.find((u) => u.id === id)?.label ?? null;
+}
+
 /** Apple's client secret is a short-lived ES256 JWT signed with the team key. */
 export const APPLE_SECRET_LIFETIME_SECONDS = 150 * 24 * 60 * 60; // Apple allows 6 months
 export async function appleClientSecret(env: Env, now = Date.now()): Promise<string> {
