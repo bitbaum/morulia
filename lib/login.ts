@@ -38,3 +38,31 @@ export function signedOAuthQuery(input: PageSearchParams | URLSearchParams): str
 export function requestingClientId(input: PageSearchParams | URLSearchParams): string | null {
   return toSearchParams(input).get("client_id");
 }
+
+/**
+ * The one provider the app's own button named, when it is switched on here.
+ *
+ * An app that draws "Continue with Google" and "Continue with GitHub" as two
+ * buttons sends `idp_hint` with its authorize request; the page then starts
+ * that provider instead of asking the same question a second time. A hint for
+ * a provider that is off, or `ways=all` (the page's own "another way" link),
+ * shows every way as before. The id or the label may be sent, in any case:
+ * apps know providers by the labels /api/providers publishes.
+ */
+export function hintedUpstream<T extends { id: string; label: string }>(
+  input: PageSearchParams | URLSearchParams,
+  upstreams: readonly T[],
+): T | null {
+  const params = toSearchParams(input);
+  if (params.get("ways") === "all") return null;
+  const hint = (params.get("idp_hint") ?? "").trim().toLowerCase();
+  if (!hint) return null;
+  return upstreams.find((u) => u.id === hint || u.label.toLowerCase() === hint) ?? null;
+}
+
+/** This page again, with every way shown: the signed query is kept whole. */
+export function allWaysHref(input: PageSearchParams | URLSearchParams): string {
+  const params = toSearchParams(input);
+  params.set("ways", "all");
+  return `/?${params.toString()}`;
+}

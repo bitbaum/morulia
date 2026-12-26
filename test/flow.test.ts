@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import { redirectUri, redirectUris, type ClientApp } from "../lib/clients";
 import { pairwiseSub, sectorOf } from "../lib/subject";
+import { hintedUpstream } from "../lib/login";
+import { enabledUpstreams } from "../lib/upstreams";
 import { BROKER, BROKER_ENV, Browser, choose, createBroker, Network, pkce, type Broker, type Identity } from "./harness";
 
 const HEIDI: ClientApp = { id: "heidi", name: "Heidi", origin: "http://localhost:4201" };
@@ -25,7 +27,7 @@ afterAll(() => network.uninstall());
 async function signIn(
   app: ClientApp,
   who: Identity,
-  options: { browser?: Browser; provider?: string; verifier?: string } = {},
+  options: { browser?: Browser; provider?: string; verifier?: string; hint?: string; prompt?: string } = {},
 ) {
   const browser = options.browser ?? new Browser(network);
   const { verifier, challenge } = pkce();
@@ -41,6 +43,8 @@ async function signIn(
     nonce,
     code_challenge: challenge,
     code_challenge_method: "S256",
+    ...(options.hint ? { idp_hint: options.hint } : {}),
+    ...(options.prompt ? { prompt: options.prompt } : {}),
   }).toString();
 
   const appHost = new URL(app.origin).host;
@@ -50,6 +54,11 @@ async function signIn(
   if (!hop.stopped) {
     // A signed-out person lands on the sign-in page and picks a provider.
     expect(new URL(hop.url).pathname).toBe("/");
+    // What the app's own button named reaches the page, and the page reads it.
+    if (options.hint) {
+      const hinted = hintedUpstream(new URL(hop.url).searchParams, enabledUpstreams(BROKER_ENV));
+      expect(hinted?.id).toBe(options.provider ?? "github");
+    }
     const started = await choose(browser, hop.url, options.provider ?? "github");
     expect(started.status).toBe(303);
     const upstream = started.headers.get("location")!;
@@ -117,6 +126,11 @@ describe("discovery", () => {
 });
 
 describe("authorization code + PKCE, end to end", () => {
+  it("carries the provider an app's button named to the sign-in page, and signs in through it", async () => {
+    const hinted = await signIn(HEIDI, ADA, { hint: "GitHub", prompt: "login" });
+    expect((await hinted.token(hinted.exchange)).status).toBe(200);
+  });
+
   it("signs a person in through the upstream without a consent screen", async () => {
     const result = await complete(HEIDI, ADA);
     expect(result.pages.some((p) => new URL(p).pathname === "/consent")).toBe(false);
